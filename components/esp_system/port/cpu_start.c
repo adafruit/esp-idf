@@ -216,7 +216,7 @@ FORCE_INLINE_ATTR IRAM_ATTR void init_pre_rtos_tls_area(int cpu_num)
 #if __XTENSA__
     // On Xtensa, the linker adds the TCB size (8, aligned up to the TLS section alignment) to every
     // TLS offset, so take it off here. See uxInitialiseStackTLS() in the FreeRTOS port.
-    extern int _tls_section_alignment;
+    extern char _tls_section_alignment;
     const uintptr_t align = (uintptr_t)&_tls_section_alignment;
     threadptr -= (8 + align - 1) & ~(align - 1);
 #endif
