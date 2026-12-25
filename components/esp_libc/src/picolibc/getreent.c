@@ -15,5 +15,12 @@ void *__getreent(void)
      * Note: if code accesses other fields in struct _reent
      * that are not intended to be "public," data corruption may occur.
      */
-    return esp_cpu_get_threadptr();
+    uintptr_t threadptr = (uintptr_t)esp_cpu_get_threadptr();
+#if __XTENSA__
+    // On Xtensa, TLS data starts the aligned TCB size (8) above the thread pointer.
+    extern char _tls_section_alignment;
+    const uintptr_t align = (uintptr_t)&_tls_section_alignment;
+    threadptr += (8 + align - 1) & ~(align - 1);
+#endif
+    return (void *)threadptr;
 }
