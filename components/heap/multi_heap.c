@@ -16,7 +16,7 @@
 #include "multi_heap_internal.h"
 
 #include "tlsf.h"
-#include "tlsf_block_functions.h"
+#include "tlsf_control_functions.h"
 
 /* Note: Keep platform-specific parts in this header, this source
    file should depend on libc only */
@@ -411,6 +411,26 @@ __attribute__((noinline)) static bool multi_heap_get_info_tlsf(void* ptr, size_t
 
     info->total_blocks++;
     return true;
+}
+
+size_t multi_heap_get_largest_free_block_impl(multi_heap_handle_t heap)
+{
+    if (heap == NULL) {
+        return 0;
+    }
+
+    size_t largest = 0;
+    multi_heap_internal_lock(heap);
+    const control_t *control = heap->heap_data;
+    int fl = tlsf_fls(control->fl_bitmap);
+    if (fl >= 0) {
+        // Blocks in the highest nonempty size class all have the same fitted size.
+        int sl = tlsf_fls(control->sl_bitmap[fl]);
+        const block_header_t *head = control->blocks[fl * control->sl_index_count + sl];
+        largest = tlsf_fit_size(heap->heap_data, block_size(head));
+    }
+    multi_heap_internal_unlock(heap);
+    return largest;
 }
 
 void multi_heap_get_info_impl(multi_heap_handle_t heap, multi_heap_info_t *info)

@@ -11,6 +11,8 @@
 #include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "multi_heap.h"
+#include "multi_heap_config.h"
+#include "multi_heap_internal.h"
 #include "esp_log.h"
 #include "heap_private.h"
 #include "esp_system.h"
@@ -317,9 +319,21 @@ size_t heap_caps_get_minimum_free_size( uint32_t caps )
 
 size_t heap_caps_get_largest_free_block( uint32_t caps )
 {
+#if CONFIG_HEAP_TLSF_USE_ROM_IMPL || defined(MULTI_HEAP_POISONING) || CONFIG_HEAP_TASK_TRACKING
     multi_heap_info_t info;
     heap_caps_get_info(&info, caps);
     return info.largest_free_block;
+#else
+    size_t largest = 0;
+    heap_t *heap;
+    SLIST_FOREACH(heap, &registered_heaps, next) {
+        if (heap_caps_match(heap, caps)) {
+            size_t available = multi_heap_get_largest_free_block_impl(heap->heap);
+            largest = MAX(largest, available);
+        }
+    }
+    return largest;
+#endif
 }
 
 static struct {
