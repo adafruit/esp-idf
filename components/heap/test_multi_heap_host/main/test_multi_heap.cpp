@@ -12,6 +12,10 @@
 #include "../tlsf/tlsf_block_functions.h"
 #include "../tlsf/tlsf_control_functions.h"
 
+extern "C" {
+#include "../multi_heap_internal.h"
+}
+
 #include <string.h>
 #include <assert.h>
 
@@ -405,6 +409,36 @@ TEST_CASE("multi_heap_get_info() function", "[multi_heap]")
     REQUIRE( before.total_free_bytes == freed.total_free_bytes );
     REQUIRE( after.minimum_free_bytes == freed.minimum_free_bytes );
 }
+
+#if !CONFIG_HEAP_TLSF_USE_ROM_IMPL && !defined(MULTI_HEAP_POISONING) && !CONFIG_HEAP_TASK_TRACKING
+TEST_CASE("largest free block lookup matches the fitted size of a fragmented heap", "[multi_heap]")
+{
+    alignas(void *) uint8_t storage[8 * 1024];
+    multi_heap_handle_t heap = multi_heap_register(storage, sizeof(storage));
+    REQUIRE(heap != nullptr);
+
+    // These differently sized blocks share a size class and are separated by live blocks.
+    void *first = multi_heap_malloc(heap, 451);
+    void *separator_one = multi_heap_malloc(heap, 64);
+    void *second = multi_heap_malloc(heap, 469);
+    void *separator_two = multi_heap_malloc(heap, 64);
+    void *third = multi_heap_malloc(heap, 455);
+    void *separator_three = multi_heap_malloc(heap, 64);
+    REQUIRE((first && separator_one && second && separator_two && third && separator_three));
+
+    multi_heap_info_t info;
+    multi_heap_get_info(heap, &info);
+    void *tail = multi_heap_malloc(heap, info.largest_free_block);
+    REQUIRE(tail != nullptr);
+
+    multi_heap_free(heap, first);
+    multi_heap_free(heap, second);
+    multi_heap_free(heap, third);
+    multi_heap_get_info(heap, &info);
+    REQUIRE(info.largest_free_block > 0);
+    REQUIRE(multi_heap_get_largest_free_block_impl(heap) == info.largest_free_block);
+}
+#endif
 
 TEST_CASE("multi_heap minimum-size allocations", "[multi_heap]")
 {
